@@ -168,8 +168,8 @@ app.get('/api/qr', async (req, res) => {
 // ==========================================
 // OFFICE RUSH - HIGH-CONCURRENCY RACE ENGINE
 // ==========================================
-const TRACK_LENGTH = 15000; // ขยายระยะทางเป็น 15,000 เมตร มาราธอนสุดมันส์ 4 โซน (~35-45 วิ)!
-const BASE_SPEED = 5.2;     // ความเร็วระดับ Arcade อ่านอุปสรรคทัน กดกระโดด/สไลด์มันส์มือ!
+const TRACK_LENGTH = 15000; // ขยายระยะทางเป็น 15,000 เมตร มาราธอนสุดมันส์ 4 โซน (~30-38 วิ)!
+const BASE_SPEED = 6.0;     // ความเร็วกระฉับกระเฉง ลื่นไหล อ่านอุปสรรคทัน กดมันส์มือ!
 const CEILING_HEIGHT = 475;
 const POST_FINISH_SECONDS = 25;
 const MAX_PLAYERS = 200;
