@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Office Rush: ศึกวิ่งสู้ฟัด ลั้ลลาพาเที่ยว Season 3</title>
+  <link rel="stylesheet" href="css/style.css?v=6.0">
+  <script src="js/socket.io.min.js"></script>
+</head>
+<body>
+
+  <!-- ================= 1. DRESS UP & CUSTOMIZER SCREEN ================= -->
+  <div id="lobby-screen" class="screen active">
+    <div class="lobby-container">
+      <div class="lobby-header">
+        <div class="header-left">
+          <div style="font-size:0.78rem; color:var(--gold); font-weight:700; margin-bottom:2px; letter-spacing:0.5px;">
+            🏖️ กิจกรรมลั้ลลาพาเที่ยว Season 3 #หัวหิน | National Telecom (NT)
+          </div>
+          <h1>🏃‍♂️ Office Rush: ศึกวิ่งสู้ฟัด ออฟฟิศมาราธอน</h1>
+          <p>ไม่ต้องล็อกอิน! เลือกชื่อที่ลงทะเบียนทริปเที่ยวไว้ แล้วแต่งตัวลงแข่งสะสมแต้มให้หน่วยงานได้เลย!</p>
+        </div>
+        <div class="header-right" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <a href="../games.html" style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:700; border:1px solid rgba(255,204,0,0.4); background:rgba(255,204,0,0.15); color:#FFCC00; text-decoration:none; transition:all 0.2s;" title="กลับศูนย์รวมเกม">
+            🎮 ศูนย์รวมเกม
+          </a>
+          <a href="../index.html" style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:600; border:1px solid rgba(255,255,255,0.15); background:rgba(0,0,0,0.3); color:#fff; text-decoration:none; transition:all 0.2s;" title="กลับหน้าหลักลงทะเบียน">
+            ← หน้าหลัก
+          </a>
+          <span id="server-status-pill" class="server-status-pill" style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:20px; font-size:0.75rem; font-weight:600; border:1px solid rgba(255,255,255,0.15); background:rgba(0,0,0,0.3); color:var(--text-muted);">
+            <span class="status-dot" style="width:7px; height:7px; border-radius:50%; background:currentColor; display:inline-block;"></span>
+            <span id="server-status-text">กำลังเชื่อมต่อเซิร์ฟเวอร์...</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="customizer-grid">
+        <!-- Preview Column -->
+        <div class="preview-card">
+          <div class="preview-canvas-wrapper">
+            <canvas id="preview-canvas" width="160" height="160"></canvas>
+          </div>
+          <div id="preview-org" class="preview-org-badge">NT</div>
+          <div id="preview-name" class="preview-name-display">เสกสันต์</div>
+          <button id="btn-random-avatar" class="btn-secondary" style="margin-top: 8px; font-size: 0.8rem; padding: 5px 12px;">
+            🎲 สุ่มสไตล์ตัวละคร
+          </button>
+        </div>
+
+        <!-- Column 2: Player Info Column -->
+        <div class="player-info-section">
+          <!-- Quick Participant Select (From Travel Registration Database) -->
+          <div class="input-group" style="background: rgba(108, 92, 231, 0.15); padding: 6px 12px; border-radius: 12px; border: 1px dashed rgba(108, 92, 231, 0.4);">
+            <label for="select-participant" style="color: var(--gold); font-weight: 700; font-size: 0.82rem;">
+              📋 เลือกชื่อที่ลงทะเบียนทริปไว้ (ดึงหน่วยงานอัตโนมัติ):
+            </label>
+            <select id="select-participant" style="padding: 6px 10px; background: #1A1C2C; border: 1px solid var(--panel-border); border-radius: 8px; color: #FFF; font-size: 0.88rem; outline: none; cursor: pointer;">
+              <option value="">-- หรือพิมพ์ชื่อด้วยตนเองด้านล่าง --</option>
+              <!-- Populated dynamically from /api/travel-participants -->
+            </select>
+          </div>
+
+          <!-- Name & Org Inputs -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div class="input-group">
+              <label for="input-name">👤 ชื่อผู้เล่น</label>
+              <input type="text" id="input-name" list="participants-datalist" value="เสกสันต์" maxlength="25" placeholder="พิมพ์ชื่อ หรือเลือกด้านบน">
+              <datalist id="participants-datalist"></datalist>
+            </div>
+            <div class="input-group">
+              <label for="input-org">🏢 ชื่อหน่วยงาน / สังกัด</label>
+              <input type="text" id="input-org" value="NT" maxlength="25" placeholder="หน่วยงานตามที่ลงทะเบียน">
+            </div>
+          </div>
+
+          <!-- Quick Org Presets (From real registered departments) -->
+          <div class="input-group">
+            <label style="font-size: 0.8rem; color: var(--text-muted);">⚡ หน่วยงานที่ร่วมทริปครั้งนี้:</label>
+            <div class="org-presets" id="dynamic-org-presets">
+              <span class="preset-chip" data-org="ทบธ.2">ทบธ.2</span>
+              <span class="preset-chip" data-org="สำนักงานทรัพยากรน้ำแห่งชาติ">สทนช.</span>
+              <span class="preset-chip" data-org="กรมศิลปากร">กรมศิลปากร</span>
+              <span class="preset-chip" data-org="กรมชลประทาน">กรมชลประทาน</span>
+              <span class="preset-chip" data-org="กระทรวงดิจิทัลฯ">กระทรวงดิจิทัลฯ</span>
+              <span class="preset-chip" data-org="กรมวิชาการเกษตร">กรมวิชาการเกษตร</span>
+              <span class="preset-chip" data-org="กรมการกงสุล">กรมการกงสุล</span>
+              <span class="preset-chip" data-org="กรมประมง">กรมประมง</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Column 3: Dressing Room Column -->
+        <div class="dressing-section">
+          <!-- Dressing Room Tabs -->
+          <div class="dress-tabs">
+            <button class="tab-btn active" data-tab="tab-hair">💇 ทรงผม</button>
+            <button class="tab-btn" data-tab="tab-skin">🎨 สีผิว</button>
+            <button class="tab-btn" data-tab="tab-eyes">👀 แววตา</button>
+            <button class="tab-btn" data-tab="tab-outfit">👔 เสื้อผ้า</button>
+            <button class="tab-btn" data-tab="tab-hat">👑 เครื่องประดับ</button>
+          </div>
+
+          <!-- Tab Content: Hair -->
+          <div id="tab-hair" class="tab-pane active">
+            <div class="dress-option selected" data-prop="hairStyle" data-val="short">
+              <div class="opt-icon">🧒</div><div class="opt-label">มาตรฐาน</div>
+            </div>
+            <div class="dress-option" data-prop="hairStyle" data-val="side_part">
+              <div class="opt-icon">🤵</div><div class="opt-label">ปาดข้าง</div>
+            </div>
+            <div class="dress-option" data-prop="hairStyle" data-val="bob">
+              <div class="opt-icon">💇‍♀️</div><div class="opt-label">บ็อบหน้าม้า</div>
+            </div>
+            <div class="dress-option" data-prop="hairStyle" data-val="bun">
+              <div class="opt-icon">👱‍♀️</div><div class="opt-label">มัดจุก</div>
+            </div>
+            <div class="dress-option" data-prop="hairStyle" data-val="afro">
+              <div class="opt-icon">🥦</div><div class="opt-label">แอฟโฟร</div>
+            </div>
+            <div class="dress-option" data-prop="hairStyle" data-val="spiky">
+              <div class="opt-icon">🦔</div><div class="opt-label">ผมตั้งสุดเฟี้ยว</div>
+            </div>
+            <div class="dress-option" data-prop="hairStyle" data-val="bald">
+              <div class="opt-icon">🥚</div><div class="opt-label">หัวใสวิ้ง</div>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label style="font-size: 0.8rem; color: var(--text-muted); display:block; margin-top: 6px;">เลือกสีผม:</label>
+              <div class="color-swatches" id="hair-colors"></div>
+            </div>
+          </div>
+
+          <!-- Tab Content: Skin -->
+          <div id="tab-skin" class="tab-pane">
+            <div style="grid-column: 1 / -1;">
+              <label style="font-size: 0.85rem; color: var(--secondary);">เลือกโทนสีผิว:</label>
+              <div class="color-swatches" id="skin-colors" style="margin-top: 10px;"></div>
+            </div>
+          </div>
+
+          <!-- Tab Content: Eyes -->
+          <div id="tab-eyes" class="tab-pane">
+            <div class="dress-option selected" data-prop="eyeStyle" data-val="smile">
+              <div class="opt-icon">😊</div><div class="opt-label">ยิ้มหวาน</div>
+            </div>
+            <div class="dress-option" data-prop="eyeStyle" data-val="sparkle">
+              <div class="opt-icon">🤩</div><div class="opt-label">ตาเป็นประกาย</div>
+            </div>
+            <div class="dress-option" data-prop="eyeStyle" data-val="wink">
+              <div class="opt-icon">😉</div><div class="opt-label">วิ้งขยิบตา</div>
+            </div>
+            <div class="dress-option" data-prop="eyeStyle" data-val="shades">
+              <div class="opt-icon">😎</div><div class="opt-label">แว่นตาดำสุดคูล</div>
+            </div>
+          </div>
+
+          <!-- Tab Content: Outfit -->
+          <div id="tab-outfit" class="tab-pane">
+            <div class="dress-option selected" data-prop="outfit" data-val="suit">
+              <div class="opt-icon">👔</div><div class="opt-label">สูทผู้บริหาร</div>
+            </div>
+            <div class="dress-option" data-prop="outfit" data-val="polo">
+              <div class="opt-icon">👕</div><div class="opt-label">เสื้อโปโลทีม</div>
+            </div>
+            <div class="dress-option" data-prop="outfit" data-val="tshirt">
+              <div class="opt-icon">👚</div><div class="opt-label">เสื้อยืดชิลล์</div>
+            </div>
+            <div class="dress-option" data-prop="outfit" data-val="hawaiian">
+              <div class="opt-icon">🌺</div><div class="opt-label">ฮาวายปาร์ตี้</div>
+            </div>
+            <div class="dress-option" data-prop="outfit" data-val="sport">
+              <div class="opt-icon">🏃</div><div class="opt-label">ชุดกีฬาเบอร์ 99</div>
+            </div>
+            <div class="dress-option" data-prop="outfit" data-val="cape">
+              <div class="opt-icon">🦸</div><div class="opt-label">ฮีโร่ผ้าคลุม</div>
+            </div>
+            <div class="dress-option" data-prop="outfit" data-val="doctor">
+              <div class="opt-icon">🩺</div><div class="opt-label">เสื้อกาวน์หมอ</div>
+            </div>
+            <div style="grid-column: 1 / -1;">
+              <label style="font-size: 0.8rem; color: var(--text-muted); display:block; margin-top: 6px;">เลือกสีชุด:</label>
+              <div class="color-swatches" id="outfit-colors"></div>
+            </div>
+          </div>
+
+          <!-- Tab Content: Hats & Accessories -->
+          <div id="tab-hat" class="tab-pane">
+            <div class="dress-option selected" data-prop="accessory" data-val="none">
+              <div class="opt-icon">❌</div><div class="opt-label">ไม่ใส่</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="duck_float">
+              <div class="opt-icon">🦆</div><div class="opt-label">ห่วงยางเป็ด</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="beach_hat">
+              <div class="opt-icon">👒</div><div class="opt-label">หมวกฟางหัวหิน</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="crown">
+              <div class="opt-icon">👑</div><div class="opt-label">มงกุฎทอง</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="hardhat">
+              <div class="opt-icon">⛑️</div><div class="opt-label">หมวกนิรภัย</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="grad_cap">
+              <div class="opt-icon">🎓</div><div class="opt-label">หมวกปริญญา</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="party_hat">
+              <div class="opt-icon">🎉</div><div class="opt-label">หมวกปาร์ตี้</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="cat_ears">
+              <div class="opt-icon">🐱</div><div class="opt-label">หูแมวคิ้วท์</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="cap">
+              <div class="opt-icon">🧢</div><div class="opt-label">หมวกแก๊ป</div>
+            </div>
+            <div class="dress-option" data-prop="accessory" data-val="ribbon">
+              <div class="opt-icon">🎀</div><div class="opt-label">โบว์ผูกผม</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lobby Actions -->
+      <div class="lobby-actions">
+        <!-- ปุ่มเล่นคนเดียว: เล่นได้ทันที ไม่ต้องรอแอดมินปล่อยตัว -->
+        <button id="btn-play-solo" class="btn-primary" style="background: linear-gradient(135deg, #00B894 0%, #00CEC9 100%); box-shadow: 0 4px 18px rgba(0, 184, 148, 0.45); font-weight: 700;">
+          <span>🏃</span> เล่นคนเดียวทันที (ไม่ต้องรอแอดมิน)
+        </button>
+        <!-- ปุ่มเข้าห้องแข่งรวม: แข่งขันพร้อมเพื่อน รอแอดมินปล่อยตัว -->
+        <button id="btn-join" class="btn-primary">
+          <span>🚀</span> เข้าห้องแข่งรวม (รอแอดมิน)
+        </button>
+        <button id="btn-show-qr-lobby" class="btn-secondary">
+          <span>📱</span> สแกน QR ร่วมเล่นด้วยมือถือ
+        </button>
+        <!-- จอแอดมิน: ซ่อนไว้เป็นค่าเริ่มต้น จะแสดงให้แอดมินเห็นคนเดียวเมื่อล็อกอินด้วย user: admin pass: adminnt -->
+        <button id="btn-claim-admin" class="btn-secondary" style="color:var(--gold); display:none; border-color: rgba(241, 196, 15, 0.45); background: rgba(241, 196, 15, 0.1);">
+          <span>👑</span> จอแอดมินคุมเกม (จอโปรเจกเตอร์)
+        </button>
+      </div>
+
+      <!-- Admin Login Discreet Link at Lobby Bottom -->
+      <div style="margin-top: 10px; text-align: center; border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 8px;">
+        <button id="btn-open-admin-login" type="button" style="background: none; border: none; color: var(--text-muted); font-size: 0.82rem; cursor: pointer; text-decoration: underline;">
+          🔒 ผู้ดูแลการแข่งขัน (Admin Login)
+        </button>
+        <div id="admin-logged-tag" style="display:none; color: var(--gold); font-size: 0.85rem; font-weight: 700; align-items:center; justify-content:center; gap:8px;">
+          <span>👑 เข้าสู่ระบบแอดมินแล้ว</span>
+          <button id="btn-admin-logout" type="button" style="background: rgba(255, 71, 87, 0.15); border: 1px solid rgba(255, 71, 87, 0.4); color: #FF7675; font-size:0.75rem; padding: 2px 8px; border-radius: 6px; cursor: pointer;">
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 2. WAITING ROOM (ห้องรวมพลก่อนปล่อยตัว) ================= -->
+  <div id="waiting-screen" class="screen">
+    <div class="waiting-container">
+      <div class="waiting-header">
+        <div id="admin-badge-indicator" class="admin-badge" style="display:none;">👑 คุณคือแอดมิน (เครื่องควบคุมการแข่งขัน)</div>
+        <h2>🏁 ห้องรวมพลนักวิ่ง ลั้ลลาพาเที่ยว Season 3</h2>
+        <p id="waiting-status-text">⏳ เข้าห้องเรียบร้อย! กรุณารอเครื่องแอดมินกดปล่อยตัวนักวิ่ง...</p>
+      </div>
+
+      <!-- Department Count Summary Chips -->
+      <div class="org-summary-bar" id="org-summary-bar"></div>
+
+      <!-- Main Waiting Content Grid -->
+      <div class="waiting-main-grid">
+        <!-- Left: QR Code box (Perfect for Admin Projector) -->
+        <div class="waiting-qr-card">
+          <h3>📱 สแกน QR ร่วมสนุก</h3>
+          <p style="font-size:0.8rem; color:var(--text-muted);">เปิดกล้องมือถือสแกนเข้าแข่งได้เลย (รองรับ 4G/5G/Wi-Fi)!</p>
+          <img id="waiting-qr-img" src="" alt="QR Code">
+          <div id="waiting-qr-url" class="qr-link" style="font-size:0.85rem;">http://...</div>
+        </div>
+
+        <!-- Right: Real-time Joined Players Roster -->
+        <div class="waiting-roster-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3>👥 นักวิ่งที่พร้อมแล้ว (<span id="waiting-player-count">0</span> คน)</h3>
+          </div>
+          <div id="waiting-player-grid" class="waiting-player-grid"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Waiting Actions -->
+      <div class="waiting-actions">
+        <!-- Big Admin Start Button -->
+        <button id="btn-admin-start-race" class="btn-primary btn-pulse" style="display:none; font-size:1.3rem; padding:16px 48px;">
+          <span>🏁</span> แอดมินกดปล่อยตัวนักวิ่งทุกคน!
+        </button>
+
+        <!-- Admin Want-To-Play Button (ปุ่มกรณีอยากเล่น สำหรับจอแอดมิน) -->
+        <button id="btn-admin-toggle-play" class="btn-secondary" style="display:none; color:var(--gold); border-color:rgba(241, 196, 15, 0.45); font-weight:700; padding:12px 28px;">
+          <span>🎮</span> กรณีอยากเล่น (กดเพื่อลงแข่งด้วย)
+        </button>
+
+        <div id="player-waiting-notice" class="player-notice-badge">
+          <div class="spinner"></div>
+          <span>กำลังรอนักวิ่งคนอื่นๆ และรอแอดมินกดเริ่มเกม...</span>
+        </div>
+
+        <button id="btn-waiting-back-dress" class="btn-secondary" style="margin-top: 10px;">
+          <span>👕</span> กลับไปแก้ไขข้อมูล/แต่งตัว
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 3. IN-GAME RACE TRACK SCREEN ================= -->
+  <div id="game-screen" class="screen">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Race Progress Bar -->
+    <div id="race-progress-container">
+      <div class="progress-track">
+        <div class="progress-flag start-flag">🚩 สตาร์ท</div>
+        <div id="runner-markers-bar"></div>
+        <div class="progress-flag finish-flag">🏁 เส้นชัย</div>
+      </div>
+    </div>
+
+    <!-- Top HUD Card -->
+    <div class="hud-top">
+      <div class="hud-round-card">
+        <div id="hud-status-tag" class="hud-round-tag">จุดปล่อยตัว</div>
+        <div id="hud-instruction" class="hud-game-instruction">
+          🎮 Spacebar/แตะจอ = กระโดด (2 จังหวะ) • Shift/ปุ่ม 🔥 = ปล่อยไนโตรพุ่งทะยาน!
+        </div>
+        <div id="active-buffs-bar" class="active-buffs-bar"></div>
+      </div>
+
+      <!-- Quick Leaderboard Widget -->
+      <div class="hud-leaderboard" id="hud-leaderboard-card">
+        <div id="multi-leaderboard-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <h3 style="margin:0; border:none; padding:0; font-size:0.9rem;">🏆 อันดับล่าสุด</h3>
+          <button id="btn-toggle-board-mode" style="background:rgba(255,255,255,0.1); border:none; color:#FFF; font-size:0.75rem; padding:2px 8px; border-radius:6px; cursor:pointer;">
+            🏢 หน่วยงาน
+          </button>
+        </div>
+        <div id="leaderboard-items" class="board-list"></div>
+
+        <!-- Solo Mode In-game Stats -->
+        <div id="solo-hud-stats" style="display:none;">
+          <div style="font-size:0.82rem; font-weight:700; color:var(--gold); margin-bottom:4px;">🏃 ซ้อมเดี่ยว</div>
+          <div style="font-size:0.75rem; color:#FFF; display:flex; justify-content:space-between;">
+            <span>📏 ระยะ:</span> <b id="solo-hud-dist" style="color:var(--secondary);">0m</b>
+          </div>
+          <div style="font-size:0.75rem; color:#FFF; display:flex; justify-content:space-between;">
+            <span>⭐ คะแนน:</span> <b id="solo-hud-score" style="color:var(--gold);">0 แต้ม</b>
+          </div>
+          <div style="font-size:0.75rem; color:#FFF; display:flex; justify-content:space-between;">
+            <span>⏱️ เวลา:</span> <b id="solo-hud-time">0.0s</b>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Big Center Countdown Overlay -->
+    <div id="countdown-overlay">
+      <div id="countdown-number">3</div>
+    </div>
+
+    <!-- Live Commentary Ticker for Big Screen & Mobile -->
+    <div id="commentary-ticker" class="commentary-ticker">
+      <span class="ticker-icon">🎙️</span>
+      <span id="ticker-text">พร้อมลุย! ทริป NT มุ่งสู่หาดหัวหิน 10,000 เมตร (4 โซนสุดมันส์) 🏖️</span>
+    </div>
+
+    <!-- Admin Chaos Action Bar (จอใหญ่/แอดมิน) -->
+    <div id="admin-chaos-bar" class="admin-chaos-bar" style="display:none;">
+      <span class="chaos-title">🎮 แกล้งผู้เล่น:</span>
+      <button id="btn-chaos-sandstorm" class="btn-chaos" type="button" title="พายุทราย">🌪️ พายุทราย</button>
+      <button id="btn-chaos-fever" class="btn-chaos" type="button" title="Fever Time">⚡ ชาไทยเทอร์โบยกห้อง</button>
+      <button id="btn-chaos-crab" class="btn-chaos" type="button" title="ฝูงปูทะเล">🦀 ปล่อยปูทะเล</button>
+      <button id="btn-chaos-items" class="btn-chaos" type="button" title="ฝนไอเทมเทอร์โบ">🎁 ฝนไอเทมเทอร์โบ</button>
+      <button id="btn-toggle-cam-mode" class="btn-chaos" type="button" style="background: rgba(241,196,15,0.22); border-color: var(--gold);" title="สลับกล้อง">🎥 กล้อง: ผู้นำ</button>
+    </div>
+
+    <!-- Mobile Quick Emoji Taunt Bar (สำหรับมือถือ) -->
+    <div id="mobile-emoji-bar" class="mobile-emoji-bar">
+      <button class="btn-emoji" type="button" data-emoji="😂" title="ขำกวน">😂</button>
+      <button class="btn-emoji" type="button" data-emoji="🔥" title="ไฟลุก">🔥</button>
+      <button class="btn-emoji" type="button" data-emoji="🚀" title="พุ่งเทอร์โบ">🚀</button>
+      <button class="btn-emoji" type="button" data-emoji="🏖️" title="ชิลริมหาด">🏖️</button>
+      <button class="btn-emoji" type="button" data-emoji="😭" title="สะดุดล้ม">😭</button>
+    </div>
+
+    <!-- Finished Cheer Bar (เข้าเส้นชัยแล้วส่งเสียงเชียร์) -->
+    <div id="finished-cheer-bar" class="finished-cheer-bar" style="display:none;">
+      <div class="cheer-badge">🏁 คุณเข้าเส้นชัยแล้ว! กดส่งเสียงเชียร์เพื่อนบนจอใหญ่:</div>
+      <div class="cheer-buttons">
+        <button class="btn-cheer" type="button" data-cheer="clap">👏 ปรบมือ</button>
+        <button class="btn-cheer" type="button" data-cheer="firework">🎆 ยิงพลุ</button>
+        <button class="btn-cheer" type="button" data-cheer="horn">🎺 แตรลม</button>
+        <button class="btn-cheer" type="button" data-cheer="love">💖 ส่งใจ</button>
+      </div>
+    </div>
+
+    <!-- Announcement Toast -->
+    <div id="announcement-banner">แจ้งเตือน</div>
+
+    <!-- Bottom Left Quick Floating Buttons -->
+    <div class="hud-quick-buttons">
+      <button id="btn-sound-toggle" class="icon-btn" title="เปิด/ปิดเสียง">🔊</button>
+      <button id="btn-show-qr-game" class="icon-btn" title="QR Code เข้าเล่น">📱</button>
+      <button id="btn-solo-restart" class="btn-secondary" style="display:none; padding:6px 14px; font-size:0.8rem; color:#00CEC9; border-color:rgba(0,206,201,0.45);">
+        <span>🔄</span> เริ่มใหม่
+      </button>
+      <button id="btn-solo-exit" class="btn-secondary" style="display:none; padding:6px 14px; font-size:0.8rem; color:#FF7675; border-color:rgba(255,118,117,0.45);">
+        <span>🏠</span> ออกไปหน้าหลัก
+      </button>
+      <button id="btn-hud-toggle-play" class="btn-secondary" style="display:none; padding:8px 16px; font-size:0.85rem; color:var(--gold); border-color:rgba(241,196,15,0.45);">
+        <span>🎮</span> กรณีอยากเล่น
+      </button>
+      <button id="btn-admin-force-start" class="btn-primary" style="display:none; padding:8px 22px; font-size:1rem;">
+        🏁 เริ่มการแข่งขันใหม่ (Admin)
+      </button>
+    </div>
+
+    <!-- Nitro Boost & Ergonomic Mobile Jump Controls -->
+    <div id="nitro-control-box" class="nitro-control-box">
+      <button id="btn-nitro-boost" type="button" disabled aria-label="ปล่อยไนโตร">
+        <span class="nitro-emoji">🔥</span>
+        <span id="nitro-btn-label" class="nitro-label">ไนโตร 0%</span>
+        <div class="nitro-bar-track"><div id="nitro-bar-fill" class="nitro-bar-fill"></div></div>
+      </button>
+    </div>
+
+    <div id="mobile-tap-zone">
+      <button id="mobile-jump-btn" type="button" aria-label="กระโดด">
+        <span class="jump-emoji">🦘</span>
+        <span class="jump-label">กระโดด</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= QR CODE POPUP MODAL ================= -->
+  <div id="qr-modal" class="modal-overlay">
+    <div class="modal-box">
+      <h2>📱 สแกน QR Code เพื่อร่วมวิ่ง</h2>
+      <p style="color:var(--text-muted); font-size:0.9rem;">
+        เปิดกล้องมือถือหรือ LINE สแกนเข้าเล่นได้เลย (รองรับทั้ง 4G/5G และ Wi-Fi)
+      </p>
+      <img id="qr-code-img" src="" alt="QR Code">
+      <div id="qr-link-text" class="qr-link">http://...</div>
+      <button id="btn-close-qr" class="btn-secondary" style="margin:0 auto;">ปิดหน้าต่าง</button>
+    </div>
+  </div>
+
+  <!-- ================= RACE VICTORY MODAL ================= -->
+  <div id="victory-modal" class="modal-overlay">
+    <div class="modal-box" style="max-width: 600px;">
+      <h2 style="font-size: 2rem;">🏁 ผลการแข่งขัน ออฟฟิศมาราธอน!</h2>
+      <p id="champion-org-text" style="color: var(--gold); font-size: 1.3rem; font-weight: 800; margin-top: 6px;">
+        👑 หน่วยงานแชมป์เปี้ยน: NT
+      </p>
+
+      <!-- Top 3 Players Podium -->
+      <div class="podium-container" id="podium-slots"></div>
+
+      <!-- Full Organization Ranking -->
+      <div style="background: rgba(0,0,0,0.3); border-radius: 14px; padding: 12px; margin-top: 15px; text-align: left;">
+        <h4 style="color: var(--secondary); margin-bottom: 8px;">📊 สรุปคะแนนรวมหน่วยงาน:</h4>
+        <div id="final-org-rankings" style="display: flex; flex-direction: column; gap: 6px; max-height: 140px; overflow-y: auto;"></div>
+      </div>
+
+      <div style="margin-top: 20px; display:flex; gap: 12px; justify-content: center; flex-wrap:wrap;">
+        <button id="btn-play-again" class="btn-primary" style="display:none;">
+          🔄 แอดมินกดเปิดแข่งรอบใหม่!
+        </button>
+        <div id="player-victory-notice" style="color:var(--text-muted); font-size:0.95rem; align-self:center;">
+          ⏳ กำลังรอแอดมินเริ่มรอบใหม่...
+        </div>
+        <button id="btn-back-lobby" class="btn-secondary">
+          🏠 กลับไปห้องแต่งตัว
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ADMIN LOGIN MODAL ================= -->
+  <div id="admin-login-modal" class="modal-overlay">
+    <div class="modal-box" style="max-width: 400px; text-align: left;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2 style="font-size: 1.4rem; color: var(--gold); margin: 0;">👑 เข้าสู่ระบบจอแอดมิน</h2>
+        <button id="btn-close-admin-login" type="button" style="background:none; border:none; color:var(--text-muted); font-size:1.4rem; cursor:pointer; line-height:1;">✕</button>
+      </div>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom: 14px;">
+        ปุ่มจอแอดมินจะแสดงเฉพาะแอดมินที่ล็อกอินสำเร็จเท่านั้น (user: admin / pass: adminnt)
+      </p>
+
+      <div id="admin-login-error" style="display:none; background: rgba(255, 71, 87, 0.2); border: 1px solid var(--danger); color: #FF7675; padding: 8px 12px; border-radius: 10px; font-size:0.85rem; margin-bottom: 14px;">
+        ❌ ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง
+      </div>
+
+      <form id="form-admin-login" onsubmit="event.preventDefault();">
+        <div class="input-group" style="margin-bottom: 12px;">
+          <label for="admin-login-user" style="display:block; font-size:0.82rem; margin-bottom:4px; color:var(--text-muted);">👤 ชื่อผู้ใช้งาน (Username):</label>
+          <input type="text" id="admin-login-user" placeholder="admin" autocomplete="username" style="width:100%; padding:10px 14px; background:#11111E; border:1px solid var(--panel-border); border-radius:10px; color:#FFF; font-size:0.95rem; outline:none; box-sizing:border-box;">
+        </div>
+        <div class="input-group" style="margin-bottom: 18px;">
+          <label for="admin-login-pass" style="display:block; font-size:0.82rem; margin-bottom:4px; color:var(--text-muted);">🔑 รหัสผ่าน (Password):</label>
+          <input type="password" id="admin-login-pass" placeholder="••••••••" autocomplete="current-password" style="width:100%; padding:10px 14px; background:#11111E; border:1px solid var(--panel-border); border-radius:10px; color:#FFF; font-size:0.95rem; outline:none; box-sizing:border-box;">
+        </div>
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button type="button" id="btn-cancel-admin-login" class="btn-secondary" style="padding:10px 16px; font-size:0.9rem;">ยกเลิก</button>
+          <button type="submit" id="btn-submit-admin-login" class="btn-primary" style="padding:10px 22px; font-size:0.95rem; font-weight:700;">
+            เข้าสู่ระบบ 🚀
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= SOLO VICTORY / PRACTICE SUMMARY MODAL ================= -->
+  <div id="solo-victory-modal" class="modal-overlay">
+    <div class="modal-box" style="max-width: 440px; text-align: center;">
+      <div style="font-size: 2.8rem; margin-bottom: 4px;">🏆</div>
+      <h2 style="font-size: 1.6rem; margin: 0; background: linear-gradient(135deg, #FFEAA7, #F1C40F); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+        ซ้อมวิ่งสำเร็จ! เข้าเส้นชัยแล้ว
+      </h2>
+      <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">
+        เก่งมาก! คุณวิ่งครบระยะทาง 10,000 เมตร (ครบทั้ง 4 โซน!)
+      </p>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0;">
+        <div style="background: rgba(255,255,255,0.06); padding: 12px; border-radius: 12px; border: 1px solid var(--panel-border);">
+          <div style="font-size: 0.78rem; color: var(--secondary);">⏱️ เวลาที่ใช้</div>
+          <div id="solo-finish-time" style="font-size: 1.5rem; font-weight: 800; color: #FFF; margin-top: 2px;">00:00</div>
+        </div>
+        <div style="background: rgba(255,255,255,0.06); padding: 12px; border-radius: 12px; border: 1px solid var(--panel-border);">
+          <div style="font-size: 0.78rem; color: var(--secondary);">⭐ คะแนนรวม</div>
+          <div id="solo-finish-score" style="font-size: 1.5rem; font-weight: 800; color: var(--gold); margin-top: 2px;">0 แต้ม</div>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 16px;">
+        <button id="btn-solo-play-again" class="btn-primary" style="background: linear-gradient(135deg, #00B894 0%, #00CEC9 100%);">
+          <span>🔄</span> ซ้อมวิ่งใหม่อีกรอบ
+        </button>
+        <button id="btn-solo-go-multi" class="btn-secondary" style="border-color: rgba(108, 92, 231, 0.6); color: #A29BFE;">
+          <span>🚀</span> เข้าห้องแข่งขันรวม (รอแข่งพร้อมเพื่อน)
+        </button>
+        <button id="btn-solo-back-lobby" class="btn-secondary" style="background: none; border: none; color: var(--text-muted); font-size: 0.82rem;">
+          🏠 กลับหน้าหลัก
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js?v=6.0"></script>
+  <script src="js/avatar.js?v=6.0"></script>
+  <script src="js/game.js?v=6.0"></script>
+</body>
+</html>
